@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Belgium Solar Calculator (PV)</title>
+  <style>
+    :root { --bg:#0b1020; --card:#121a33; --text:#e8ecff; --muted:#aab3d6; --ok:#5ee6a8; --warn:#ffd166; --bad:#ff6b6b; }
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#070a14);color:var(--text);}
+    .wrap{max-width:1100px;margin:24px auto;padding:0 16px;}
+    h1{font-size:22px;margin:0 0 12px;}
+    p{color:var(--muted);margin:6px 0 16px;line-height:1.4;}
+    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;}
+    @media(max-width:900px){.grid{grid-template-columns:1fr;}}
+    .card{background:rgba(18,26,51,.92);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.35);}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+    @media(max-width:650px){.row{grid-template-columns:1fr;}}
+    label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;}
+    input,select{width:100%;padding:10px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0e1430;color:var(--text);outline:none;}
+    input:focus,select:focus{border-color:rgba(94,230,168,.6);box-shadow:0 0 0 3px rgba(94,230,168,.15);}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
+    button{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#18224a;color:var(--text);cursor:pointer;}
+    button.primary{background:linear-gradient(135deg,#1f7ae0,#20c997);border:none;}
+    button:disabled{opacity:.6;cursor:not-allowed;}
+    .kpi{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
+    .kpi .box{padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);}
+    .kpi .val{font-size:18px;font-weight:700;margin-top:6px;}
+    .small{font-size:12px;color:var(--muted);}
+    .status{margin-top:10px;font-size:12px;color:var(--muted);}
+    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--muted);}
+    canvas{width:100%;height:260px;background:rgba(255,255,255,.03);border-radius:12px;border:1px solid rgba(255,255,255,.06);}
+    .footer{margin-top:14px;color:var(--muted);font-size:12px;}
+    a{color:#8bd3ff;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Belgium Solar Calculator (single-file)</h1>
+    <p>
+      Uses <strong>PVGIS</strong> (European Commission) to estimate monthly + yearly PV production for Belgium based on your location and system.
+      Then computes self-consumption, export, annual savings and simple payback.
+    </p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="row">
+          <div>
+            <label>Address (Belgium)</label>
+            <input id="address" placeholder="e.g., Diest, Belgium or your street + city" />
+            <div class="small">Tip: you can also fill latitude/longitude manually.</div>
+          </div>
+          <div>
+            <label>Region preset (affects default export price)</label>
+            <select id="region">
+              <option value="flanders">Flanders</option>
+              <option value="wallonia">Wallonia</option>
+              <option value="brussels">Brussels</option>
+            </select>
+            <div class="small">You can override prices below.</div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <div>
+            <label>Latitude</label>
+            <input id="lat" type="number" step="0.000001" placeholder="50.8503" />
+          </div>
+          <div>
+            <label>Longitude</label>
+            <input id="lon" type="number" step="0.000001" placeholder="4.3517" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <div>
+            <label>PV size (kWp)</label>
+            <input id="kwp" type="number" step="0.1" value="5.0" />
+          </div>
+          <div>
+            <label>System losses (%)</label>
+            <input id="loss" type="number" step="0.5" value="14" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <div>
+            <label>Tilt (degrees)</label>
+            <input id="tilt" type="number" step="1" value="35" />
+          </div>
+          <div>
+            <label>Azimuth (degrees)</label>
+            <input id="azimuth" type="number" step="1" value="0" />
+            <div class="small">PVGIS: 0 = South, -90 = East, +90 = West.</div>
+          </div>
+        </div>
+
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:16px 0;">
+
+        <div class="row">
+          <div>
+            <label>Annual household consumption (kWh)</label>
+            <input id="consumption" type="number" step="50" value="3500" />
+          </div>
+          <div>
+            <label>Self-consumption (%)</label>
+            <input id="selfPct" type="number" step="1" value="35" />
+            <div class="small">Without battery often ~25–40%; with battery often higher.</div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <div>
+            <label>Import electricity price (€/kWh)</label>
+            <input id="importPrice" type="number" step="0.01" value="0.32" />
+          </div>
+          <div>
+            <label>Export compensation (€/kWh)</label>
+            <input id="exportPrice" type="number" step="0.01" value="0.06" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <div>
+            <label>Installed cost (€)</label>
+            <input id="cost" type="number" step="100" value="6500" />
+          </div>
+          <div>
+            <label>Optional yearly O&amp;M (€)</label>
+            <input id="om" type="number" step="10" value="0" />
+          </div>
+        </div>
+
+        <div class="btns">
+          <button id="geocodeBtn">Find coordinates from address</button>
+          <button class="primary" id="calcBtn">Calculate using PVGIS</button>
+          <button id="demoBtn">Load example (Brussels)</button>
+        </div>
+
+        <div class="status" id="status"></div>
+
+        <div class="footer">
+          Data: PVGIS. Geocoding: OpenStreetMap Nominatim (basic). This is an estimate — not a quote.
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div class="pill">Results</div>
+            <div class="small" id="resultSubtitle">Run a calculation to see output.</div>
+          </div>
+          <div class="pill" id="locationPill">—</div>
+        </div>
+
+        <div class="kpi">
+          <div class="box">
+            <div class="small">Yearly PV production</div>
+            <div class="val" id="kpiProd">—</div>
+            <div class="small" id="kpiProdNote">kWh/year</div>
+          </div>
+          <div class="box">
+            <div class="small">Self-used PV energy</div>
+            <div class="val" id="kpiSelf">—</div>
+            <div class="small">kWh/year</div>
+          </div>
+          <div class="box">
+            <div class="small">Exported PV energy</div>
+            <div class="val" id="kpiExport">—</div>
+            <div class="small">kWh/year</div>
+          </div>
+          <div class="box">
+            <div class="small">Annual net benefit</div>
+            <div class="val" id="kpiBenefit">—</div>
+            <div class="small">€/year</div>
+          </div>
+          <div class="box">
+            <div class="small">Simple payback</div>
+            <div class="val" id="kpiPayback">—</div>
+            <div class="small">years</div>
+          </div>
+          <div class="box">
+            <div class="small">Self-consumption ratio</div>
+            <div class="val" id="kpiScr">—</div>
+            <div class="small">of PV production</div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;">
+          <div class="small" style="margin-bottom:8px;">Monthly PV production (kWh)</div>
+          <canvas id="chart" width="900" height="300"></canvas>
+        </div>
+
+        <div class="footer" id="methodFooter"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+
+  const regionDefaults = {
+    flanders: { exportPrice: 0.06 },
+    wallonia: { exportPrice: 0.05 },
+    brussels: { exportPrice: 0.06 }
+  };
+
+  function fmtNum(n, digits=0) {
+    if (!isFinite(n)) return "—";
+    return n.toLocaleString(undefined, {maximumFractionDigits:digits, minimumFractionDigits:digits});
+  }
+  function setStatus(msg) { $("status").textContent = msg || ""; }
+
+  function applyRegionDefaults() {
+    const r = $("region").value;
+    const d = regionDefaults[r];
+    if (d && d.exportPrice != null) $("exportPrice").value = d.exportPrice.toFixed(2);
+  }
+
+  $("region").addEventListener("change", applyRegionDefaults);
+  applyRegionDefaults();
+
+  async function geocodeAddress(addr) {
+    // Nominatim usage policy: keep requests reasonable.
+    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(addr);
+    const res = await fetch(url, { headers: { "Accept": "application/json" }});
+    if (!res.ok) throw new Error("Geocoding failed.");
+    const data = await res.json();
+    if (!data || !data[0]) throw new Error("No results for address.");
+    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), display: data[0].display_name };
+  }
+
+  async function fetchPVGIS(lat, lon, kwp, lossPct, tilt, azimuth) {
+    // PVGIS v5.2 API: seriescalc returns monthly energy.
+    // PVGIS expects "aspect" where 0 = south, -90 east, 90 west (as used in UI).
+    const params = new URLSearchParams({
+      lat: lat,
+      lon: lon,
+      peakpower: kwp,
+      loss: lossPct,
+      angle: tilt,
+      aspect: azimuth,
+      outputformat: "json",
+      pvtechchoice: "crystSi",
+      mountingplace: "building",
+      raddatabase: "PVGIS-SARAH2",
+      startyear: 2016,
+      endyear: 2020
+    });
+    const url = "https://re.jrc.ec.europa.eu/api/v5_2/seriescalc?" + params.toString();
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("PVGIS request failed.");
+    const json = await res.json();
+    return json;
+  }
+
+  function extractMonthlyKwh(pvgisJson) {
+    // seriescalc -> outputs.monthly is array of {month, E_m} (kWh) typically.
+    const m = pvgisJson?.outputs?.monthly;
+    if (!Array.isArray(m) || m.length !== 12) throw new Error("Unexpected PVGIS response (monthly).");
+    const months = m.map(x => x?.month ?? "");
+    const kwh = m.map(x => Number(x?.E_m));
+    if (kwh.some(v => !isFinite(v))) throw new Error("Unexpected PVGIS response values.");
+    return { months, kwh };
+  }
+
+  function drawChart(canvas, labels, values) {
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0,0,W,H);
+
+    const padL=50, padR=18, padT=18, padB=38;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const maxV = Math.max(...values, 1);
+    const minV = 0;
+
+    // axes
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "rgba(255,255,255,.22)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padL, padT);
+    ctx.lineTo(padL, padT+plotH);
+    ctx.lineTo(padL+plotW, padT+plotH);
+    ctx.stroke();
+
+    // grid + y labels (5 steps)
+    ctx.fillStyle = "rgba(255,255,255,.65)";
+    ctx.font = "12px system-ui";
+    const steps = 5;
+    for (let i=0;i<=steps;i++){
+      const t = i/steps;
+      const y = padT + plotH - t*plotH;
+      const v = minV + t*(maxV-minV);
+      ctx.strokeStyle = "rgba(255,255,255,.10)";
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL+plotW, y);
+      ctx.stroke();
+      ctx.fillText(Math.round(v).toString(), 6, y+4);
+    }
+
+    // bars
+    const barGap = 6;
+    const barW = (plotW / values.length) - barGap;
+    for (let i=0;i<values.length;i++){
+      const x = padL + i*(plotW/values.length) + barGap/2;
+      const h = (values[i]-minV)/(maxV-minV) * plotH;
+      const y = padT + plotH - h;
+
+      // bar
+      ctx.fillStyle = "rgba(32,201,151,.75)";
+      ctx.fillRect(x, y, barW, h);
+
+      // x labels
+      ctx.fillStyle = "rgba(255,255,255,.65)";
+      const lbl = (labels[i] || "").toString();
+      ctx.save();
+      ctx.translate(x + barW/2, padT+plotH+16);
+      ctx.rotate(-0.35);
+      ctx.textAlign = "center";
+      ctx.fillText(lbl, 0, 0);
+      ctx.restore();
+    }
+  }
+
+  function calculateEconomics(prodYear, consumptionYear, selfPct, importPrice, exportPrice, cost, om) {
+    const selfFrac = Math.max(0, Math.min(1, selfPct/100));
+    const selfUsed = prodYear * selfFrac;
+    const exported = Math.max(0, prodYear - selfUsed);
+
+    // cannot self-use more than you consume (simplified annual model)
+    const selfUsedCapped = Math.min(selfUsed, consumptionYear);
+    const exportedAdjusted = Math.max(0, prodYear - selfUsedCapped);
+
+    const savings = selfUsedCapped * importPrice;
+    const exportIncome = exportedAdjusted * exportPrice;
+    const netBenefit = savings + exportIncome - om;
+
+    const payback = netBenefit > 0 ? cost / netBenefit : Infinity;
+    const scr = prodYear > 0 ? (selfUsedCapped / prodYear) : 0;
+
+    return { selfUsed: selfUsedCapped, exported: exportedAdjusted, savings, exportIncome, netBenefit, payback, scr };
+  }
+
+  $("demoBtn").addEventListener("click", () => {
+    $("address").value = "Brussels, Belgium";
+    $("lat").value = 50.8503;
+    $("lon").value = 4.3517;
+    $("kwp").value = 5.0;
+    $("loss").value = 14;
+    $("tilt").value = 35;
+    $("azimuth").value = 0;
+    $("consumption").value = 3500;
+    $("selfPct").value = 35;
+    $("importPrice").value = 0.32;
+    applyRegionDefaults();
+    $("cost").value = 6500;
+    $("om").value = 0;
+    setStatus("Example loaded. Click “Calculate using PVGIS”.");
+  });
+
+  $("geocodeBtn").addEventListener("click", async () => {
+    try {
+      const addr = $("address").value.trim();
+      if (!addr) return setStatus("Enter an address first.");
+      setStatus("Geocoding address…");
+      const g = await geocodeAddress(addr);
+      $("lat").value = g.lat.toFixed(6);
+      $("lon").value = g.lon.toFixed(6);
+      $("locationPill").textContent = "📍 " + g.lat.toFixed(3) + ", " + g.lon.toFixed(3);
+      setStatus("Coordinates found: " + g.display);
+    } catch (e) {
+      setStatus("Geocoding error: " + (e?.message || e));
+    }
+  });
+
+  $("calcBtn").addEventListener("click", async () => {
+    const btn = $("calcBtn");
+    btn.disabled = true;
+    try {
+      const lat = parseFloat($("lat").value);
+      const lon = parseFloat($("lon").value);
+      const kwp = parseFloat($("kwp").value);
+      const loss = parseFloat($("loss").value);
+      const tilt = parseFloat($("tilt").value);
+      const az = parseFloat($("azimuth").value);
+
+      const consumption = parseFloat($("consumption").value);
+      const selfPct = parseFloat($("selfPct").value);
+      const importPrice = parseFloat($("importPrice").value);
+      const exportPrice = parseFloat($("exportPrice").value);
+      const cost = parseFloat($("cost").value);
+      const om = parseFloat($("om").value);
+
+      if (![lat,lon,kwp,loss,tilt,az,consumption,selfPct,importPrice,exportPrice,cost,om].every(v => isFinite(v))) {
+        throw new Error("Please fill all numeric fields (lat/lon too).");
+      }
+      if (kwp <= 0) throw new Error("PV size must be > 0 kWp.");
+
+      setStatus("Fetching PV production from PVGIS…");
+      const json = await fetchPVGIS(lat, lon, kwp, loss, tilt, az);
+
+      const { months, kwh } = extractMonthlyKwh(json);
+      const prodYear = kwh.reduce((a,b)=>a+b,0);
+
+      const econ = calculateEconomics(prodYear, consumption, selfPct, importPrice, exportPrice, cost, om);
+
+      $("resultSubtitle").textContent = "Based on PVGIS monthly energy estimate.";
+      $("locationPill").textContent = "📍 " + lat.toFixed(3) + ", " + lon.toFixed(3);
+
+      $("kpiProd").textContent = fmtNum(prodYear,0);
+      $("kpiSelf").textContent = fmtNum(econ.selfUsed,0);
+      $("kpiExport").textContent = fmtNum(econ.exported,0);
+      $("kpiBenefit").textContent = (isFinite(econ.netBenefit) ? "€ " + fmtNum(econ.netBenefit,0) : "—");
+      $("kpiPayback").textContent = (isFinite(econ.payback) ? fmtNum(econ.payback,1) : "∞");
+      $("kpiScr").textContent = fmtNum(econ.scr*100,0) + "%";
+
+      drawChart($("chart"), months, kwh);
+
+      const meta = json?.meta;
+      const usedDb = meta?.inputs?.meteo_data?.radiation_db || "PVGIS";
+      $("methodFooter").innerHTML =
+        `PVGIS dataset: <strong>${usedDb}</strong>. Period used in API call: <strong>2016–2020</strong>. ` +
+        `Losses: <strong>${loss}%</strong>, tilt <strong>${tilt}°</strong>, azimuth <strong>${az}°</strong>.`;
+
+      setStatus("Done.");
+    } catch (e) {
+      setStatus("Error: " + (e?.message || e));
+    } finally {
+      btn.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
