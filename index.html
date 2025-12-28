@@ -1,437 +1,520 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>Belgium Solar Calculator (PV)</title>
-  <style>
-    :root { --bg:#0b1020; --card:#121a33; --text:#e8ecff; --muted:#aab3d6; --ok:#5ee6a8; --warn:#ffd166; --bad:#ff6b6b; }
-    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#070a14);color:var(--text);}
-    .wrap{max-width:1100px;margin:24px auto;padding:0 16px;}
-    h1{font-size:22px;margin:0 0 12px;}
-    p{color:var(--muted);margin:6px 0 16px;line-height:1.4;}
-    .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;}
-    @media(max-width:900px){.grid{grid-template-columns:1fr;}}
-    .card{background:rgba(18,26,51,.92);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.35);}
-    .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
-    @media(max-width:650px){.row{grid-template-columns:1fr;}}
-    label{display:block;font-size:12px;color:var(--muted);margin:0 0 6px;}
-    input,select{width:100%;padding:10px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#0e1430;color:var(--text);outline:none;}
-    input:focus,select:focus{border-color:rgba(94,230,168,.6);box-shadow:0 0 0 3px rgba(94,230,168,.15);}
-    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
-    button{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#18224a;color:var(--text);cursor:pointer;}
-    button.primary{background:linear-gradient(135deg,#1f7ae0,#20c997);border:none;}
-    button:disabled{opacity:.6;cursor:not-allowed;}
-    .kpi{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;}
-    .kpi .box{padding:12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);}
-    .kpi .val{font-size:18px;font-weight:700;margin-top:6px;}
-    .small{font-size:12px;color:var(--muted);}
-    .status{margin-top:10px;font-size:12px;color:var(--muted);}
-    .pill{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);font-size:12px;color:var(--muted);}
-    canvas{width:100%;height:260px;background:rgba(255,255,255,.03);border-radius:12px;border:1px solid rgba(255,255,255,.06);}
-    .footer{margin-top:14px;color:var(--muted);font-size:12px;}
-    a{color:#8bd3ff;}
-  </style>
-</head>
-<body>
-  <div class="wrap">
-    <h1>Belgium Solar Calculator (single-file)</h1>
-    <p>
-      Uses <strong>PVGIS</strong> (European Commission) to estimate monthly + yearly PV production for Belgium based on your location and system.
-      Then computes self-consumption, export, annual savings and simple payback.
-    </p>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Solar Calculator — steefware.com</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <meta
+      name="description"
+      content="A minimal solar calculator for Belgian homes. Clean, fast, deterministic estimates for PV yield and yearly savings."
+    />
+  </head>
 
-    <div class="grid">
-      <div class="card">
-        <div class="row">
-          <div>
-            <label>Address (Belgium)</label>
-            <input id="address" placeholder="e.g., Diest, Belgium or your street + city" />
-            <div class="small">Tip: you can also fill latitude/longitude manually.</div>
-          </div>
-          <div>
-            <label>Region preset (affects default export price)</label>
-            <select id="region">
-              <option value="flanders">Flanders</option>
-              <option value="wallonia">Wallonia</option>
-              <option value="brussels">Brussels</option>
-            </select>
-            <div class="small">You can override prices below.</div>
-          </div>
-        </div>
+  <body class="bg-white text-black antialiased">
+    <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
+      <!-- Header -->
+      <header class="flex items-center justify-between py-6">
+        <a
+          href="https://steefware.com"
+          class="inline-flex items-center gap-2 rounded-xl border-2 border-black px-3 py-2 text-sm font-black tracking-tight shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+          aria-label="steefware home"
+        >
+          <span class="inline-block h-2 w-2 rounded-full bg-fuchsia-500"></span>
+          steefware.com
+        </a>
 
-        <div class="row" style="margin-top:12px;">
-          <div>
-            <label>Latitude</label>
-            <input id="lat" type="number" step="0.000001" placeholder="50.8503" />
-          </div>
-          <div>
-            <label>Longitude</label>
-            <input id="lon" type="number" step="0.000001" placeholder="4.3517" />
-          </div>
-        </div>
+        <nav class="flex items-center gap-3 text-sm font-semibold">
+          <a
+            href="https://steefware.com/#"
+            class="rounded-lg px-2 py-1 underline underline-offset-4 decoration-2 decoration-black/30 transition-colors duration-150 hover:decoration-black focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+            >about</a
+          >
+          <a
+            href="https://steefware.com/#tools"
+            class="rounded-lg px-2 py-1 underline underline-offset-4 decoration-2 decoration-black/30 transition-colors duration-150 hover:decoration-black focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+            >apps</a
+          >
+        </nav>
+      </header>
 
-        <div class="row" style="margin-top:12px;">
-          <div>
-            <label>PV size (kWp)</label>
-            <input id="kwp" type="number" step="0.1" value="5.0" />
-          </div>
-          <div>
-            <label>System losses (%)</label>
-            <input id="loss" type="number" step="0.5" value="14" />
-          </div>
-        </div>
+      <main class="pb-14 pt-6">
+        <section class="relative">
+          <div
+            class="rounded-3xl border-2 border-black p-6 shadow-[8px_8px_0_0_#000] sm:p-10"
+          >
+            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div>
+                <h1 class="text-balance text-4xl font-black tracking-tight sm:text-5xl">
+                  Solar Calculator (Belgium)
+                </h1>
+                <p class="mt-2 text-base font-semibold sm:text-lg">
+                  Fast, deterministic estimate for PV yield + yearly savings.
+                </p>
+                <div class="mt-4 h-2 w-20 rounded-full bg-amber-300"></div>
+              </div>
 
-        <div class="row" style="margin-top:12px;">
-          <div>
-            <label>Tilt (degrees)</label>
-            <input id="tilt" type="number" step="1" value="35" />
-          </div>
-          <div>
-            <label>Azimuth (degrees)</label>
-            <input id="azimuth" type="number" step="1" value="0" />
-            <div class="small">PVGIS: 0 = South, -90 = East, +90 = West.</div>
-          </div>
-        </div>
+              <button
+                id="resetBtn"
+                type="button"
+                class="mt-2 inline-flex items-center justify-center rounded-xl border-2 border-black bg-white px-4 py-2 text-sm font-black shadow-[4px_4px_0_0_#000] transition-transform duration-150 ease-out hover:-translate-y-0.5 hover:translate-x-0.5 focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white sm:mt-0"
+                aria-label="Reset to defaults"
+              >
+                Reset
+              </button>
+            </div>
 
-        <hr style="border:none;border-top:1px solid rgba(255,255,255,.08);margin:16px 0;">
+            <!-- Inputs -->
+            <div class="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2">
+              <!-- System -->
+              <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                <div class="flex items-center justify-between gap-4">
+                  <h2 class="text-sm font-black uppercase tracking-widest">System</h2>
+                  <span class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]">
+                    Inputs
+                  </span>
+                </div>
 
-        <div class="row">
-          <div>
-            <label>Annual household consumption (kWh)</label>
-            <input id="consumption" type="number" step="50" value="3500" />
-          </div>
-          <div>
-            <label>Self-consumption (%)</label>
-            <input id="selfPct" type="number" step="1" value="35" />
-            <div class="small">Without battery often ~25–40%; with battery often higher.</div>
-          </div>
-        </div>
+                <div class="mt-5 space-y-4">
+                  <div>
+                    <label for="kwp" class="block text-sm font-black">PV system size (kWp)</label>
+                    <input
+                      id="kwp"
+                      type="number"
+                      step="0.1"
+                      inputmode="decimal"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="5.0"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">Example: 5.0</p>
+                  </div>
 
-        <div class="row" style="margin-top:12px;">
-          <div>
-            <label>Import electricity price (€/kWh)</label>
-            <input id="importPrice" type="number" step="0.01" value="0.32" />
-          </div>
-          <div>
-            <label>Export compensation (€/kWh)</label>
-            <input id="exportPrice" type="number" step="0.01" value="0.06" />
-          </div>
-        </div>
+                  <div>
+                    <label for="azimuth" class="block text-sm font-black">Roof orientation (°)</label>
+                    <input
+                      id="azimuth"
+                      type="number"
+                      step="1"
+                      min="-180"
+                      max="180"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="0"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">
+                      0° = South · -90° = East · +90° = West · ±180° = North
+                    </p>
+                  </div>
 
-        <div class="row" style="margin-top:12px;">
-          <div>
-            <label>Installed cost (€)</label>
-            <input id="cost" type="number" step="100" value="6500" />
-          </div>
-          <div>
-            <label>Optional yearly O&amp;M (€)</label>
-            <input id="om" type="number" step="10" value="0" />
-          </div>
-        </div>
+                  <div>
+                    <label for="tilt" class="block text-sm font-black">Roof tilt (°)</label>
+                    <input
+                      id="tilt"
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="90"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="35"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">35° is a good default.</p>
+                  </div>
 
-        <div class="btns">
-          <button id="geocodeBtn">Find coordinates from address</button>
-          <button class="primary" id="calcBtn">Calculate using PVGIS</button>
-          <button id="demoBtn">Load example (Brussels)</button>
-        </div>
+                  <div>
+                    <label for="losses" class="block text-sm font-black">Losses / shading (%)</label>
+                    <input
+                      id="losses"
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="80"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="14"
+                    />
+                    <p id="lossesHint" class="mt-1 text-xs font-semibold text-black/70">
+                      Includes inverter + wiring + dirt + shading.
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-        <div class="status" id="status"></div>
+              <!-- Household & economics -->
+              <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                <div class="flex items-center justify-between gap-4">
+                  <h2 class="text-sm font-black uppercase tracking-widest">Household & economics</h2>
+                  <span class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]">
+                    Inputs
+                  </span>
+                </div>
 
-        <div class="footer">
-          Data: PVGIS. Geocoding: OpenStreetMap Nominatim (basic). This is an estimate — not a quote.
-        </div>
-      </div>
+                <div class="mt-5 space-y-4">
+                  <div>
+                    <label for="consumption" class="block text-sm font-black">Annual consumption (kWh)</label>
+                    <input
+                      id="consumption"
+                      type="number"
+                      step="50"
+                      min="0"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="3500"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">Household electricity use (excluding gas).</p>
+                  </div>
 
-      <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-          <div>
-            <div class="pill">Results</div>
-            <div class="small" id="resultSubtitle">Run a calculation to see output.</div>
-          </div>
-          <div class="pill" id="locationPill">—</div>
-        </div>
+                  <div>
+                    <label for="selfcons" class="block text-sm font-black">Self-consumption (%)</label>
+                    <input
+                      id="selfcons"
+                      type="number"
+                      step="1"
+                      min="0"
+                      max="100"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="30"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">
+                      Typical without battery: ~25–40% (varies by habits).
+                    </p>
+                  </div>
 
-        <div class="kpi">
-          <div class="box">
-            <div class="small">Yearly PV production</div>
-            <div class="val" id="kpiProd">—</div>
-            <div class="small" id="kpiProdNote">kWh/year</div>
-          </div>
-          <div class="box">
-            <div class="small">Self-used PV energy</div>
-            <div class="val" id="kpiSelf">—</div>
-            <div class="small">kWh/year</div>
-          </div>
-          <div class="box">
-            <div class="small">Exported PV energy</div>
-            <div class="val" id="kpiExport">—</div>
-            <div class="small">kWh/year</div>
-          </div>
-          <div class="box">
-            <div class="small">Annual net benefit</div>
-            <div class="val" id="kpiBenefit">—</div>
-            <div class="small">€/year</div>
-          </div>
-          <div class="box">
-            <div class="small">Simple payback</div>
-            <div class="val" id="kpiPayback">—</div>
-            <div class="small">years</div>
-          </div>
-          <div class="box">
-            <div class="small">Self-consumption ratio</div>
-            <div class="val" id="kpiScr">—</div>
-            <div class="small">of PV production</div>
-          </div>
-        </div>
+                  <div>
+                    <label for="price" class="block text-sm font-black">All-in electricity price (€/kWh)</label>
+                    <input
+                      id="price"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputmode="decimal"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="0.30"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">Energy + distribution + taxes (your estimate).</p>
+                  </div>
 
-        <div style="margin-top:14px;">
-          <div class="small" style="margin-bottom:8px;">Monthly PV production (kWh)</div>
-          <canvas id="chart" width="900" height="300"></canvas>
-        </div>
+                  <div>
+                    <label for="inject" class="block text-sm font-black">Injection compensation (€/kWh)</label>
+                    <input
+                      id="inject"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputmode="decimal"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="0.05"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">What you get paid for injection.</p>
+                  </div>
 
-        <div class="footer" id="methodFooter"></div>
-      </div>
+                  <div>
+                    <label for="cost" class="block text-sm font-black">Total installed cost (€)</label>
+                    <input
+                      id="cost"
+                      type="number"
+                      step="50"
+                      min="0"
+                      inputmode="numeric"
+                      class="mt-2 w-full rounded-xl border-2 border-black px-3 py-2 text-sm font-semibold shadow-[3px_3px_0_0_#000] focus:outline-none focus-visible:ring-4 focus-visible:ring-black focus-visible:ring-offset-4 focus-visible:ring-offset-white"
+                      value="6500"
+                    />
+                    <p class="mt-1 text-xs font-semibold text-black/70">Panels + inverter + install (all-in).</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Results -->
+            <section class="mt-10">
+              <div class="flex items-end justify-between gap-4">
+                <h2 class="text-sm font-black uppercase tracking-widest">Results</h2>
+                <span
+                  id="statusPill"
+                  class="inline-flex items-center rounded-full border-2 border-black px-3 py-1 text-xs font-black shadow-[3px_3px_0_0_#000]"
+                >
+                  Live
+                </span>
+              </div>
+
+              <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Annual PV production</div>
+                  <div class="mt-2 text-4xl font-black tracking-tight">
+                    <span id="outProduction">—</span><span class="text-base font-black text-black/70"> kWh</span>
+                  </div>
+                  <div class="mt-4 h-2 w-16 rounded-full bg-fuchsia-500"></div>
+                </div>
+
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Self-consumed energy</div>
+                  <div class="mt-2 text-4xl font-black tracking-tight">
+                    <span id="outSelfUsed">—</span><span class="text-base font-black text-black/70"> kWh</span>
+                  </div>
+                  <div class="mt-4 h-2 w-16 rounded-full bg-amber-300"></div>
+                </div>
+
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Injected energy</div>
+                  <div class="mt-2 text-4xl font-black tracking-tight">
+                    <span id="outInjected">—</span><span class="text-base font-black text-black/70"> kWh</span>
+                  </div>
+                  <div class="mt-4 h-2 w-16 rounded-full bg-amber-300"></div>
+                </div>
+
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <div class="text-xs font-black uppercase tracking-widest text-black/70">Net yearly benefit</div>
+                  <div class="mt-2 text-4xl font-black tracking-tight">
+                    € <span id="outBenefit">—</span>
+                  </div>
+                  <div class="mt-4 h-2 w-16 rounded-full bg-fuchsia-500"></div>
+                </div>
+              </div>
+
+              <div class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <h3 class="text-sm font-black uppercase tracking-widest">Breakdown</h3>
+                  <dl class="mt-4 space-y-2 text-sm font-semibold">
+                    <div class="flex items-center justify-between gap-4">
+                      <dt class="text-black/70">Savings from self-consumption</dt>
+                      <dd class="font-black">€ <span id="outSavingsSelf">—</span></dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                      <dt class="text-black/70">Injection compensation</dt>
+                      <dd class="font-black">€ <span id="outCompInjection">—</span></dd>
+                    </div>
+                    <div class="h-px w-full bg-black/15"></div>
+                    <div class="flex items-center justify-between gap-4">
+                      <dt class="text-black/70">Total annual benefit</dt>
+                      <dd class="font-black">€ <span id="outTotalBenefit">—</span></dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-4">
+                      <dt class="text-black/70">Simple payback</dt>
+                      <dd class="font-black"><span id="outPayback">—</span> <span class="text-black/70">years</span></dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div class="rounded-2xl border-2 border-black bg-white p-6 shadow-[6px_6px_0_0_#000]">
+                  <h3 class="text-sm font-black uppercase tracking-widest">Model</h3>
+                  <div class="mt-4 space-y-3 text-sm font-semibold text-black/80">
+                    <p class="font-black text-black">Constants</p>
+                    <ul class="list-disc pl-5">
+                      <li><span class="font-black">baseYield</span> = 950 kWh/kWp/year (Belgium baseline)</li>
+                    </ul>
+
+                    <p class="font-black text-black">Factors</p>
+                    <ul class="list-disc pl-5">
+                      <li>
+                        <span class="font-black">orientationFactor</span> =
+                        max(0.75, cos(|azimuth|))
+                      </li>
+                      <li>
+                        <span class="font-black">tiltFactor</span> =
+                        clamp(1 − |tilt − 35| × 0.005, 0.85, 1.0)
+                      </li>
+                      <li><span class="font-black">lossFactor</span> = 1 − losses%</li>
+                    </ul>
+
+                    <p class="font-black text-black">Production</p>
+                    <p class="rounded-xl border-2 border-black bg-white px-3 py-2 text-xs font-black shadow-[3px_3px_0_0_#000]">
+                      production = kWp × baseYield × orientationFactor × tiltFactor × lossFactor
+                    </p>
+
+                    <p class="font-black text-black">Notes</p>
+                    <ul class="list-disc pl-5">
+                      <li>Self-consumption is applied to your annual consumption (simple estimate).</li>
+                      <li>Tariffs and metering rules vary by supplier and region.</li>
+                    </ul>
+
+                    <p class="mt-3 text-xs font-semibold text-black/70">
+                      Disclaimer: this is an estimate, not a quote.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <div
+              class="pointer-events-none absolute -right-2 -top-2 hidden h-10 w-10 rotate-6 rounded-2xl border-2 border-black bg-amber-300 shadow-[4px_4px_0_0_#000] sm:block"
+              aria-hidden="true"
+            ></div>
+          </div>
+        </section>
+      </main>
     </div>
-  </div>
 
-<script>
-  const $ = (id) => document.getElementById(id);
+    <script>
+      // ---- Model constants (transparent + tweakable) ----
+      const DEFAULTS = {
+        kwp: 5.0,
+        azimuth: 0,
+        tilt: 35,
+        losses: 14,
+        consumption: 3500,
+        selfcons: 30,
+        price: 0.30,
+        inject: 0.05,
+        cost: 6500,
+      };
 
-  const regionDefaults = {
-    flanders: { exportPrice: 0.06 },
-    wallonia: { exportPrice: 0.05 },
-    brussels: { exportPrice: 0.06 }
-  };
+      const baseYield = 950; // kWh/kWp/year (Belgium baseline)
 
-  function fmtNum(n, digits=0) {
-    if (!isFinite(n)) return "—";
-    return n.toLocaleString(undefined, {maximumFractionDigits:digits, minimumFractionDigits:digits});
-  }
-  function setStatus(msg) { $("status").textContent = msg || ""; }
-
-  function applyRegionDefaults() {
-    const r = $("region").value;
-    const d = regionDefaults[r];
-    if (d && d.exportPrice != null) $("exportPrice").value = d.exportPrice.toFixed(2);
-  }
-
-  $("region").addEventListener("change", applyRegionDefaults);
-  applyRegionDefaults();
-
-  async function geocodeAddress(addr) {
-    // Nominatim usage policy: keep requests reasonable.
-    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(addr);
-    const res = await fetch(url, { headers: { "Accept": "application/json" }});
-    if (!res.ok) throw new Error("Geocoding failed.");
-    const data = await res.json();
-    if (!data || !data[0]) throw new Error("No results for address.");
-    return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon), display: data[0].display_name };
-  }
-
-  async function fetchPVGIS(lat, lon, kwp, lossPct, tilt, azimuth) {
-    // PVGIS v5.2 API: seriescalc returns monthly energy.
-    // PVGIS expects "aspect" where 0 = south, -90 east, 90 west (as used in UI).
-    const params = new URLSearchParams({
-      lat: lat,
-      lon: lon,
-      peakpower: kwp,
-      loss: lossPct,
-      angle: tilt,
-      aspect: azimuth,
-      outputformat: "json",
-      pvtechchoice: "crystSi",
-      mountingplace: "building",
-      raddatabase: "PVGIS-SARAH2",
-      startyear: 2016,
-      endyear: 2020
-    });
-    const url = "https://re.jrc.ec.europa.eu/api/v5_2/seriescalc?" + params.toString();
-    const res = await fetch(url);
-    if (!res.ok) throw new Error("PVGIS request failed.");
-    const json = await res.json();
-    return json;
-  }
-
-  function extractMonthlyKwh(pvgisJson) {
-    // seriescalc -> outputs.monthly is array of {month, E_m} (kWh) typically.
-    const m = pvgisJson?.outputs?.monthly;
-    if (!Array.isArray(m) || m.length !== 12) throw new Error("Unexpected PVGIS response (monthly).");
-    const months = m.map(x => x?.month ?? "");
-    const kwh = m.map(x => Number(x?.E_m));
-    if (kwh.some(v => !isFinite(v))) throw new Error("Unexpected PVGIS response values.");
-    return { months, kwh };
-  }
-
-  function drawChart(canvas, labels, values) {
-    const ctx = canvas.getContext("2d");
-    const W = canvas.width, H = canvas.height;
-    ctx.clearRect(0,0,W,H);
-
-    const padL=50, padR=18, padT=18, padB=38;
-    const plotW = W - padL - padR;
-    const plotH = H - padT - padB;
-
-    const maxV = Math.max(...values, 1);
-    const minV = 0;
-
-    // axes
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = "rgba(255,255,255,.22)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padL, padT);
-    ctx.lineTo(padL, padT+plotH);
-    ctx.lineTo(padL+plotW, padT+plotH);
-    ctx.stroke();
-
-    // grid + y labels (5 steps)
-    ctx.fillStyle = "rgba(255,255,255,.65)";
-    ctx.font = "12px system-ui";
-    const steps = 5;
-    for (let i=0;i<=steps;i++){
-      const t = i/steps;
-      const y = padT + plotH - t*plotH;
-      const v = minV + t*(maxV-minV);
-      ctx.strokeStyle = "rgba(255,255,255,.10)";
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(padL+plotW, y);
-      ctx.stroke();
-      ctx.fillText(Math.round(v).toString(), 6, y+4);
-    }
-
-    // bars
-    const barGap = 6;
-    const barW = (plotW / values.length) - barGap;
-    for (let i=0;i<values.length;i++){
-      const x = padL + i*(plotW/values.length) + barGap/2;
-      const h = (values[i]-minV)/(maxV-minV) * plotH;
-      const y = padT + plotH - h;
-
-      // bar
-      ctx.fillStyle = "rgba(32,201,151,.75)";
-      ctx.fillRect(x, y, barW, h);
-
-      // x labels
-      ctx.fillStyle = "rgba(255,255,255,.65)";
-      const lbl = (labels[i] || "").toString();
-      ctx.save();
-      ctx.translate(x + barW/2, padT+plotH+16);
-      ctx.rotate(-0.35);
-      ctx.textAlign = "center";
-      ctx.fillText(lbl, 0, 0);
-      ctx.restore();
-    }
-  }
-
-  function calculateEconomics(prodYear, consumptionYear, selfPct, importPrice, exportPrice, cost, om) {
-    const selfFrac = Math.max(0, Math.min(1, selfPct/100));
-    const selfUsed = prodYear * selfFrac;
-    const exported = Math.max(0, prodYear - selfUsed);
-
-    // cannot self-use more than you consume (simplified annual model)
-    const selfUsedCapped = Math.min(selfUsed, consumptionYear);
-    const exportedAdjusted = Math.max(0, prodYear - selfUsedCapped);
-
-    const savings = selfUsedCapped * importPrice;
-    const exportIncome = exportedAdjusted * exportPrice;
-    const netBenefit = savings + exportIncome - om;
-
-    const payback = netBenefit > 0 ? cost / netBenefit : Infinity;
-    const scr = prodYear > 0 ? (selfUsedCapped / prodYear) : 0;
-
-    return { selfUsed: selfUsedCapped, exported: exportedAdjusted, savings, exportIncome, netBenefit, payback, scr };
-  }
-
-  $("demoBtn").addEventListener("click", () => {
-    $("address").value = "Brussels, Belgium";
-    $("lat").value = 50.8503;
-    $("lon").value = 4.3517;
-    $("kwp").value = 5.0;
-    $("loss").value = 14;
-    $("tilt").value = 35;
-    $("azimuth").value = 0;
-    $("consumption").value = 3500;
-    $("selfPct").value = 35;
-    $("importPrice").value = 0.32;
-    applyRegionDefaults();
-    $("cost").value = 6500;
-    $("om").value = 0;
-    setStatus("Example loaded. Click “Calculate using PVGIS”.");
-  });
-
-  $("geocodeBtn").addEventListener("click", async () => {
-    try {
-      const addr = $("address").value.trim();
-      if (!addr) return setStatus("Enter an address first.");
-      setStatus("Geocoding address…");
-      const g = await geocodeAddress(addr);
-      $("lat").value = g.lat.toFixed(6);
-      $("lon").value = g.lon.toFixed(6);
-      $("locationPill").textContent = "📍 " + g.lat.toFixed(3) + ", " + g.lon.toFixed(3);
-      setStatus("Coordinates found: " + g.display);
-    } catch (e) {
-      setStatus("Geocoding error: " + (e?.message || e));
-    }
-  });
-
-  $("calcBtn").addEventListener("click", async () => {
-    const btn = $("calcBtn");
-    btn.disabled = true;
-    try {
-      const lat = parseFloat($("lat").value);
-      const lon = parseFloat($("lon").value);
-      const kwp = parseFloat($("kwp").value);
-      const loss = parseFloat($("loss").value);
-      const tilt = parseFloat($("tilt").value);
-      const az = parseFloat($("azimuth").value);
-
-      const consumption = parseFloat($("consumption").value);
-      const selfPct = parseFloat($("selfPct").value);
-      const importPrice = parseFloat($("importPrice").value);
-      const exportPrice = parseFloat($("exportPrice").value);
-      const cost = parseFloat($("cost").value);
-      const om = parseFloat($("om").value);
-
-      if (![lat,lon,kwp,loss,tilt,az,consumption,selfPct,importPrice,exportPrice,cost,om].every(v => isFinite(v))) {
-        throw new Error("Please fill all numeric fields (lat/lon too).");
+      // ---- Helpers ----
+      function clamp(x, lo, hi) {
+        return Math.min(hi, Math.max(lo, x));
       }
-      if (kwp <= 0) throw new Error("PV size must be > 0 kWp.");
+      function num(v, fallback = 0) {
+        const n = Number(v);
+        return Number.isFinite(n) ? n : fallback;
+      }
+      function fmtInt(x) {
+        if (!Number.isFinite(x)) return "—";
+        return Math.round(x).toString();
+      }
+      function fmtEuro(x) {
+        if (!Number.isFinite(x)) return "—";
+        return Math.round(x).toString();
+      }
+      function fmtPayback(x) {
+        if (!Number.isFinite(x) || x <= 0) return "—";
+        // show one decimal if < 15 years, else whole years (tiny UX nicety)
+        return x < 15 ? (Math.round(x * 10) / 10).toString() : Math.round(x).toString();
+      }
+      function degToRad(deg) {
+        return (deg * Math.PI) / 180;
+      }
 
-      setStatus("Fetching PV production from PVGIS…");
-      const json = await fetchPVGIS(lat, lon, kwp, loss, tilt, az);
+      // ---- DOM ----
+      const el = (id) => document.getElementById(id);
 
-      const { months, kwh } = extractMonthlyKwh(json);
-      const prodYear = kwh.reduce((a,b)=>a+b,0);
+      const inputs = {
+        kwp: el("kwp"),
+        azimuth: el("azimuth"),
+        tilt: el("tilt"),
+        losses: el("losses"),
+        consumption: el("consumption"),
+        selfcons: el("selfcons"),
+        price: el("price"),
+        inject: el("inject"),
+        cost: el("cost"),
+      };
 
-      const econ = calculateEconomics(prodYear, consumption, selfPct, importPrice, exportPrice, cost, om);
+      const outputs = {
+        production: el("outProduction"),
+        selfUsed: el("outSelfUsed"),
+        injected: el("outInjected"),
+        benefit: el("outBenefit"),
+        savingsSelf: el("outSavingsSelf"),
+        compInjection: el("outCompInjection"),
+        totalBenefit: el("outTotalBenefit"),
+        payback: el("outPayback"),
+      };
 
-      $("resultSubtitle").textContent = "Based on PVGIS monthly energy estimate.";
-      $("locationPill").textContent = "📍 " + lat.toFixed(3) + ", " + lon.toFixed(3);
+      const lossesHint = el("lossesHint");
+      const resetBtn = el("resetBtn");
 
-      $("kpiProd").textContent = fmtNum(prodYear,0);
-      $("kpiSelf").textContent = fmtNum(econ.selfUsed,0);
-      $("kpiExport").textContent = fmtNum(econ.exported,0);
-      $("kpiBenefit").textContent = (isFinite(econ.netBenefit) ? "€ " + fmtNum(econ.netBenefit,0) : "—");
-      $("kpiPayback").textContent = (isFinite(econ.payback) ? fmtNum(econ.payback,1) : "∞");
-      $("kpiScr").textContent = fmtNum(econ.scr*100,0) + "%";
+      // ---- Calculation ----
+      function calc() {
+        // Read + sanitize
+        let kWp = Math.max(0, num(inputs.kwp.value, DEFAULTS.kwp));
+        let azimuthDeg = clamp(num(inputs.azimuth.value, DEFAULTS.azimuth), -180, 180);
+        let tiltDeg = clamp(num(inputs.tilt.value, DEFAULTS.tilt), 0, 90);
+        let lossesPct = clamp(num(inputs.losses.value, DEFAULTS.losses), 0, 100);
 
-      drawChart($("chart"), months, kwh);
+        let annualConsumption = Math.max(0, num(inputs.consumption.value, DEFAULTS.consumption));
+        let selfConsumptionPct = clamp(num(inputs.selfcons.value, DEFAULTS.selfcons), 0, 100);
 
-      const meta = json?.meta;
-      const usedDb = meta?.inputs?.meteo_data?.radiation_db || "PVGIS";
-      $("methodFooter").innerHTML =
-        `PVGIS dataset: <strong>${usedDb}</strong>. Period used in API call: <strong>2016–2020</strong>. ` +
-        `Losses: <strong>${loss}%</strong>, tilt <strong>${tilt}°</strong>, azimuth <strong>${az}°</strong>.`;
+        let pricePerKWh = Math.max(0, num(inputs.price.value, DEFAULTS.price));
+        let injectionPrice = Math.max(0, num(inputs.inject.value, DEFAULTS.inject));
+        let systemCost = Math.max(0, num(inputs.cost.value, DEFAULTS.cost));
 
-      setStatus("Done.");
-    } catch (e) {
-      setStatus("Error: " + (e?.message || e));
-    } finally {
-      btn.disabled = false;
-    }
-  });
-</script>
-</body>
+        // Hints
+        if (lossesPct >= 50) {
+          lossesHint.textContent = "That’s very high. Typical total losses are ~10–20%.";
+          lossesHint.className = "mt-1 text-xs font-black text-black";
+        } else {
+          lossesHint.textContent = "Includes inverter + wiring + dirt + shading.";
+          lossesHint.className = "mt-1 text-xs font-semibold text-black/70";
+        }
+
+        // Factors (spec)
+        const orientationFactor = Math.max(
+          0.75,
+          Math.cos(degToRad(Math.abs(azimuthDeg)))
+        );
+
+        const tiltFactor = clamp(
+          1 - Math.abs(tiltDeg - 35) * 0.005,
+          0.85,
+          1.0
+        );
+
+        const lossFactor = clamp(1 - lossesPct / 100, 0, 1);
+
+        // Production
+        const production =
+          kWp * baseYield * orientationFactor * tiltFactor * lossFactor;
+
+        // Self-consumption (simple estimate)
+        const selfUsed = Math.min(
+          production,
+          annualConsumption * (selfConsumptionPct / 100)
+        );
+
+        const injected = Math.max(0, production - selfUsed);
+
+        // Financials
+        const savingsSelf = selfUsed * pricePerKWh;
+        const compInjection = injected * injectionPrice;
+        const annualBenefit = savingsSelf + compInjection;
+
+        const paybackYears = annualBenefit > 0 ? systemCost / annualBenefit : NaN;
+
+        // Write outputs
+        outputs.production.textContent = fmtInt(production);
+        outputs.selfUsed.textContent = fmtInt(selfUsed);
+        outputs.injected.textContent = fmtInt(injected);
+
+        outputs.savingsSelf.textContent = fmtEuro(savingsSelf);
+        outputs.compInjection.textContent = fmtEuro(compInjection);
+        outputs.totalBenefit.textContent = fmtEuro(annualBenefit);
+
+        outputs.benefit.textContent = fmtEuro(annualBenefit);
+        outputs.payback.textContent = fmtPayback(paybackYears);
+
+        // Keep clamped values reflected in UI (nice + deterministic)
+        inputs.azimuth.value = azimuthDeg;
+        inputs.tilt.value = tiltDeg;
+        inputs.losses.value = lossesPct;
+        inputs.selfcons.value = selfConsumptionPct;
+      }
+
+      function setDefaults() {
+        inputs.kwp.value = DEFAULTS.kwp;
+        inputs.azimuth.value = DEFAULTS.azimuth;
+        inputs.tilt.value = DEFAULTS.tilt;
+        inputs.losses.value = DEFAULTS.losses;
+        inputs.consumption.value = DEFAULTS.consumption;
+        inputs.selfcons.value = DEFAULTS.selfcons;
+        inputs.price.value = DEFAULTS.price;
+        inputs.inject.value = DEFAULTS.inject;
+        inputs.cost.value = DEFAULTS.cost;
+        calc();
+      }
+
+      // Live recalc
+      Object.values(inputs).forEach((node) => {
+        node.addEventListener("input", calc);
+        node.addEventListener("change", calc);
+      });
+
+      resetBtn.addEventListener("click", setDefaults);
+
+      // Initial
+      calc();
+    </script>
+  </body>
 </html>
